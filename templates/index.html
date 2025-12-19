@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Angular Model for Rectangular Detectors</title>
+
+    <!-- Plotly for plotting in browser -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+            max-width: 1000px;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: inline-block;
+            width: 40px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        button {
+            font-size: 16px;
+            padding: 6px 16px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        #plot {
+            margin-top: 30px;
+            width: 100%;
+            height: 450px;
+        }
+
+        #output {
+            margin-top: 15px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Angular Distribution Model</h1>
+
+<p>
+    Enter the geometric parameters below and click <b>Execute</b> to compute
+    the angular distribution.
+</p>
+
+<div>
+    <label for="aInput">a</label>
+    <input type="number" id="aInput" step="0.01" value="5.08"><br>
+
+    <label for="bInput">b</label>
+    <input type="number" id="bInput" step="0.01" value="5.05"><br>
+
+    <label for="hInput">h</label>
+    <input type="number" id="hInput" step="0.1" value="3.5"><br>
+	<label>
+    	Password:
+    	<input type="password" id="passwordInput">
+	</label><br>
+    <button onclick="executeModel()">Execute</button>
+</div>
+
+<div id="plot"></div>
+
+<div id="output"></div>
+
+<script>
+    function executeModel() {
+		const password = document.getElementById("passwordInput").value;
+        const a = parseFloat(document.getElementById("aInput").value);
+        const b = parseFloat(document.getElementById("bInput").value);
+        const h = parseFloat(document.getElementById("hInput").value);
+
+        if (isNaN(a) || isNaN(b) || isNaN(h)) {
+            document.getElementById("output").textContent =
+                "Please enter valid numeric values.";
+            return;
+        }
+
+        fetch("/run_model", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ a, b, h, password })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById("output").textContent =
+                    "Error: " + data.error;
+                return;
+            }
+
+            document.getElementById("output").textContent =
+                `Parameters used:\n` +
+                `a = ${data.a}\n` +
+                `b = ${data.b}\n` +
+                `h = ${data.h}\n` +
+                `Number of points: ${data.angles.length}`;
+
+            Plotly.newPlot("plot", [{
+                x: data.angles,
+                y: data.normalized,
+                mode: "lines",
+                line: { width: 2 },
+                name: "Normalized response"
+            }], {
+                title: "Angular Distribution",
+                xaxis: { title: "Angle (degrees)" },
+                yaxis: { title: "Normalized value", range: [0, 1.05] }
+            });
+        })
+        .catch(err => {
+            document.getElementById("output").textContent =
+                "Communication error: " + err;
+        });
+    }
+</script>
+
+</body>
+</html>
